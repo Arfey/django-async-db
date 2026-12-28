@@ -616,11 +616,16 @@ class Tests(AsyncioTestCase):
         finally:
             await drop_table()
 
-    async def test_get_database_version(self):
+    async def test_get_database_version_matches_server(self):
         new_connection = no_pool_connection()
-        version = await new_connection.get_database_version()
-        self.assertTrue(len(version) == 2)
-        self.assertEqual((await new_connection.get_database_version())[0], 15)
+        try:
+            async with await new_connection.cursor() as cursor:
+                await cursor.execute("SHOW server_version_num")
+                (version_num,) = await cursor.fetchone()
+            major, minor = await new_connection.get_database_version()
+            self.assertEqual(major * 10000 + minor, int(version_num))
+        finally:
+            await new_connection.close()
 
     async def test_check_database_version_supported(self):
         from django_async_backend.db.backends.postgresql.base import (
